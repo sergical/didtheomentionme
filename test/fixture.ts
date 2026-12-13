@@ -40,12 +40,12 @@ const answers = ai((model, inputs): Json => {
     const second = frameAsked(inputs).images[0].base64.length / 4;
     const onScreen = second >= 5 && second <= 8;
 
-    return { answers: { frame: { noul: onScreen ? 0.9 : 0.1 }, page: { noul: 0.9 }, chat: { noul: 0.1 } }, usage };
+    return { model: "clef-flash", answers: { frame: { noul: onScreen ? 0.9 : 0.1 }, page: { noul: 0.9 }, chat: { noul: 0.1 } }, usage };
   }
 
   if (model.includes("qwen")) return { choices: [{ message: { content: readerAsked(inputs).max_tokens === 5 ? "X" : `@alice | Alice | ${POST}` }, finish_reason: "stop" }], usage };
 
-  if (model === "@cf/cloudflare/clef") return { answers: { read: { noul: 0.9 } }, usage };
+  if (model === "@cf/cloudflare/clef") return { model: "clef", answers: { read: { noul: 0.9 } }, usage };
 
   if (model.includes("clairic")) return { answers: { quote: { span: [11, 11 + POST.length] } }, usage };
 

@@ -1,35 +1,17 @@
-// Did the speaker read a given on-screen post aloud, and where? Compares clairic, Clef and a lexical baseline
+// Did the speaker read a given on-screen post aloud, and where? Compares clairic, Clef, Clef 2 and a lexical baseline
 // on caption windows around each ground-truth interval.
 //   bun readaloud.ts <cases.json> <out.jsonl>
 import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
 import { Schema } from "effect";
+import { LABELS } from "./labels";
 import { run, type Answer } from "./workers-ai";
 
-// [case id, handle, post text prefix, read aloud?, approx second]
-const LABELS: [number, string, string, boolean, number?][] = [
-  [0, "@theo", "Anthropic has no small", true, 45],
-  [0, "@ajambrosino", "lmao", false],
-  [0, "@theo", "love u but not using astra", false],
-  [1, "@claudeai", "Along with this launch", true, 274],
-  [1, "@claudeai", "On average, it costs around 75%", true, 268],
-  [2, "@lydiahallie", "If you're on API billing", true, 510],
-  [3, "@ThePrimeagen", "tested out Haiku vs Luna reasoning", true, 622],
-  [4, "@theo", "Okay this makes sense now", true, 648],
-  [5, "@gautamgoel978", "all 3 statements are false", true, 1112],
-  [5, "@theo", "Imao this guy uses haiku", true, 1115],
-  [6, "@thisisdkyadav", "what use cases", false],
-  [6, "@Eg0Chycken", "Use case for haiku", false],
-  [6, "@zzaneyes", "even they could", false],
-  [6, "@EdzonDev", "In 2026", false],
-  [7, "@elonmusk", "Congrats", true, 1282],
-  [7, "@thekitze", "rip luna", false],
-  [8, "@ArtificialAnlys", "Claude Haiku 5.5 (max)", false],
-  [10, "@ClaudeDevs", "Haiku 5.5 is now available", false],
-  [12, "@be_arsh", "Claude Haiku 5.5 just one shot", false],
-  [12, "@be_arsh", "sort of wild", true, 1500],
-  [12, "@0xtoberry", "this is really good", false],
-  [14, "@theo", "Anthropic has no small", true, 2414],
-];
+
+// What counts as yes and no for Clef 2, which without them says yes to posts on the same topic that were not read.
+const READ_CRITERIA = {
+  true: "The speaker says the post's own words, or restates its specific claim in other words.",
+  false: "The speaker only talks about the same topic, reacts to it, or reads a different post.",
+};
 
 const STOP = new Set("the a an and or of to in on for is are was it this that with be at by as so i you we they he she my your our their just not but have has had from".split(" "));
 const tokens = (s: string) => s.toLowerCase().match(/[a-z0-9$.%]+/g)?.map((t) => t.replace(/\.$/, "")).filter((t) => t.length > 1 && !STOP.has(t)) ?? [];
@@ -96,7 +78,7 @@ await Promise.all(
     const postRef = `this X post by ${handle}: "${post.text}"`;
     const question = `This is a transcript of a tech streamer while ${postRef} is on screen. Does the speaker read aloud, quote or paraphrase that post's content?`;
 
-    const [clairic, flash, clef] = await Promise.all([
+    const [clairic, flash, clef, clef2, clef2Criteria] = await Promise.all([
       run("@cf/cloudflare/clairic", {
         model: "clairic",
         state,
@@ -104,11 +86,13 @@ await Promise.all(
       }),
       run("@cf/cloudflare/clef-flash", { model: "clef-flash", state, questions: { read: { type: "noul", instructions: question } } }),
       run("@cf/cloudflare/clef", { model: "clef", state, questions: { read: { type: "noul", instructions: question } } }),
+      run("@cf/cloudflare/clef-2", { model: "clef-2", state, questions: { read: { type: "noul", instructions: question } } }),
+      run("@cf/cloudflare/clef-2", { model: "clef-2", state, questions: { read: { type: "noul", instructions: question, criteria: READ_CRITERIA } } }),
     ]);
 
     appendFileSync(
       out,
-      JSON.stringify({ id, handle, prefix, read, at, clairic: quoteFound(clairic, timeAt), flash: readProbability(flash), clef: readProbability(clef), lexical: lexical(post.text, words) }) + "\n",
+      JSON.stringify({ id, handle, prefix, read, at, clairic: quoteFound(clairic, timeAt), flash: readProbability(flash), clef: readProbability(clef), clef2: readProbability(clef2), clef2Criteria: readProbability(clef2Criteria), lexical: lexical(post.text, words) }) + "\n",
     );
   }),
 );

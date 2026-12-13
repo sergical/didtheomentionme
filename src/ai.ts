@@ -7,6 +7,10 @@ import { OPERATIONS, WHISPER, errorMessage, frameAttributes, redactImages, usage
 
 const FLASH = "@cf/cloudflare/clef-flash";
 const CLEF = "@cf/cloudflare/clef";
+
+/** A Clef model's `model` field is the last part of its id, such as `clef-flash`. */
+const clefInputs = (model: string, inputs: ModelInputs): ModelInputs => ({ model: model.split("/").at(-1) ?? model, ...inputs });
+
 const CLAIRIC = "@cf/cloudflare/clairic";
 const READER = "@cf/qwen/qwen3.8-27b";
 const EMBED = "@cf/baai/bge-m3";
@@ -119,6 +123,17 @@ export function toBase64(bytes: ArrayBuffer): string {
 const Answers = Schema.Record(Schema.String, Schema.Struct({ type: Schema.optional(Schema.String), noul: Schema.Number }));
 const decodeAnswers = Schema.decodeUnknownOption(Schema.Struct({ answers: Answers }));
 
+const decodeModel = Schema.decodeUnknownOption(Schema.Struct({ model: Schema.String }));
+
+/**
+ * The model's own name for itself, which can differ from the id the app asked for, and each answer's probability as
+ * a number, so Sentry can chart it. `gen_ai.output.messages` holds the same answers as text.
+ */
+const clefAnswerAttributes = (result: Json, answers: typeof Answers.Type | null): Attributes => ({
+  "gen_ai.response.model": Option.getOrUndefined(decodeModel(result))?.model,
+  ...Object.fromEntries(Object.entries(answers ?? {}).map(([name, answer]) => [`app.answer.${name}`, answer.noul])),
+});
+
 /** The yes-or-no answers of clef or clef-flash by question name, or null when the result has none. */
 const answersOf = (result: Json) => Option.getOrNull(Option.map(decodeAnswers(result), (decoded) => decoded.answers));
 
@@ -141,15 +156,19 @@ interface FrameQuestion {
 function askAboutFrame(state: string, questions: FrameQuestion[], jpeg: ArrayBuffer, frame: FrameReference) {
   const asked = Object.fromEntries(questions.map(({ name, instructions }) => [name, { type: "noul", instructions }]));
 
-  return Effect.gen(function* () {
-    const result = yield* runModel(FLASH, { model: "clef-flash", state, images: [{ content_type: "image/jpeg", base64: toBase64(jpeg) }], questions: asked });
-    yield* recordUsage(FLASH, result);
-    const answers = answersOf(result);
-    yield* annotate({ "gen_ai.output.messages": JSON.stringify(answers) });
-    const found = probabilities(answers, questions.map((question) => question.name));
+  return Effect.flatMap(Bindings, (env) => {
+    const model = env.FRAME_MODEL ?? FLASH;
 
-    return found ?? (yield* Effect.fail(noAnswer("clef-flash", result)));
-  }).pipe(modelSpan(FLASH, { ...frameAttributes(frame), "gen_ai.input.messages": JSON.stringify([{ role: "user", state, questions: asked }]) }));
+    return Effect.gen(function* () {
+      const result = yield* runModel(model, clefInputs(model, { state, images: [{ content_type: "image/jpeg", base64: toBase64(jpeg) }], questions: asked }));
+      yield* recordUsage(model, result);
+      const answers = answersOf(result);
+      yield* annotate({ "gen_ai.output.messages": JSON.stringify(answers), ...clefAnswerAttributes(result, answers) });
+      const found = probabilities(answers, questions.map((question) => question.name));
+
+      return found ?? (yield* Effect.fail(noAnswer(model, result)));
+    }).pipe(modelSpan(model, { ...frameAttributes(frame), "gen_ai.input.messages": JSON.stringify([{ role: "user", state, questions: asked }]) }));
+  });
 }
 
 /** Probability that an X post (or whatever the detector looks for) is on screen. */
@@ -210,17 +229,21 @@ export const readPosts = (detector: Detector, jpeg: ArrayBuffer, frame: FrameRef
 export const readAloudProbability = (detector: Detector, post: Post, transcript: string) => {
   const questions = { read: { type: "noul", instructions: detector.readAloudQuestion(post) } };
 
-  return Effect.gen(function* () {
-    const result = yield* runModel(CLEF, { model: "clef", state: transcript, questions });
-    yield* recordUsage(CLEF, result);
-    const answers = answersOf(result);
-    const found = probabilities(answers, ["read"]);
+  return Effect.flatMap(Bindings, (env) => {
+    const model = env.READ_ALOUD_MODEL ?? CLEF;
 
-    if (!found) return yield* Effect.fail(noAnswer("clef", result));
-    yield* annotate({ "gen_ai.output.messages": JSON.stringify(answers) });
+    return Effect.gen(function* () {
+      const result = yield* runModel(model, clefInputs(model, { state: transcript, questions }));
+      yield* recordUsage(model, result);
+      const answers = answersOf(result);
+      const found = probabilities(answers, ["read"]);
 
-    return found[0];
-  }).pipe(modelSpan(CLEF, { "app.task": "read-aloud check", "gen_ai.input.messages": JSON.stringify([{ role: "user", state: transcript, questions }]) }));
+      if (!found) return yield* Effect.fail(noAnswer(model, result));
+      yield* annotate({ "gen_ai.output.messages": JSON.stringify(answers), ...clefAnswerAttributes(result, answers) });
+
+      return found[0];
+    }).pipe(modelSpan(model, { "app.task": "read-aloud check", "gen_ai.input.messages": JSON.stringify([{ role: "user", state: transcript, questions }]) }));
+  });
 };
 
 /** `question` and `answer` are what Clairic was asked and said, which a trace needs when the app does not use the answer. */

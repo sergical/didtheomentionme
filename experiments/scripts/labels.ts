@@ -1,0 +1,26 @@
+// The posts on screen in the labeled stretches of cases.json, and whether the speaker read each one aloud. Hand-labeled.
+// [case id, handle, post text prefix, read aloud?, approx second]
+export const LABELS: [number, string, string, boolean, number?][] = [
+  [0, "@theo", "Anthropic has no small", true, 45],
+  [0, "@ajambrosino", "lmao", false],
+  [0, "@theo", "love u but not using astra", false],
+  [1, "@claudeai", "Along with this launch", true, 274],
+  [1, "@claudeai", "On average, it costs around 75%", true, 268],
+  [2, "@lydiahallie", "If you're on API billing", true, 510],
+  [3, "@ThePrimeagen", "tested out Haiku vs Luna reasoning", true, 622],
+  [4, "@theo", "Okay this makes sense now", true, 648],
+  [5, "@gautamgoel978", "all 3 statements are false", true, 1112],
+  [5, "@theo", "Imao this guy uses haiku", true, 1115],
+  [6, "@thisisdkyadav", "what use cases", false],
+  [6, "@Eg0Chycken", "Use case for haiku", false],
+  [6, "@zzaneyes", "even they could", false],
+  [6, "@EdzonDev", "In 2026", false],
+  [7, "@elonmusk", "Congrats", true, 1282],
+  [7, "@thekitze", "rip luna", false],
+  [8, "@ArtificialAnlys", "Claude Haiku 5.5 (max)", false],
+  [10, "@ClaudeDevs", "Haiku 5.5 is now available", false],
+  [12, "@be_arsh", "Claude Haiku 5.5 just one shot", false],
+  [12, "@be_arsh", "sort of wild", true, 1500],
+  [12, "@0xtoberry", "this is really good", false],
+  [14, "@theo", "Anthropic has no small", true, 2414],
+];

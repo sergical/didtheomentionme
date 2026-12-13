@@ -60,6 +60,16 @@ describe("a video run sends one trace to Sentry", () => {
     expect(embedding.attributes["app.tokens_estimated"]).toBe(true);
   });
 
+  test("with each Clef answer and read-aloud decision as numbers Sentry can chart", () => {
+    // The post is on screen from second 5 to 8, where the stand-in model answers 0.9.
+    const frame = sent.spans.find((s) => s.attributes["app.frame.key"] === `videos/${VIDEO}/f640/6.jpg`)!;
+    expect(frame.attributes).toMatchObject({ "gen_ai.response.model": "clef-flash", "app.answer.frame": 0.9 });
+    const clef = sent.spans.find((s) => s.attributes["gen_ai.request.model"] === "@cf/cloudflare/clef")!;
+    expect(clef.attributes).toMatchObject({ "gen_ai.response.model": "clef", "app.answer.read": 0.9 });
+    const decision = sent.spans.find((s) => s.attributes["read_aloud.result"] !== undefined)!;
+    expect(decision.attributes).toMatchObject({ "read_aloud.result": "read", "read_aloud.p": 0.9, "read_aloud.threshold": 0.3 });
+  });
+
   test("with logs that keep their attributes and trace", () => {
     const read = sent.logs.find((l) => l.body.includes("was read aloud"));
     expect(read?.attributes).toMatchObject({ "video.id": VIDEO });

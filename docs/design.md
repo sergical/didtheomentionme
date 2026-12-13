@@ -22,6 +22,43 @@ The model choices come from experiments recorded in `experiments/` (one 41 min v
 | Where in the transcript? | `@cf/cloudflare/clairic` (`text` field span) | 26/28 near a word match on 3 unseen videos; weak on paraphrase |
 | Text search over on-screen posts | D1 FTS5 + Vectorize (`@cf/baai/bge-m3`) | — |
 
+### Clef 2 (tested Dec 13, 2026)
+
+`@cf/cloudflare/clef-2` came out on Dec 11, 2026. There is no Clef 2 Flash. We ran it on the same video and labels
+(`run.ts clef2`, `run.ts clef2x12`, `readaloud.ts`, scored by `score.py`) and kept clef-flash and clef.
+
+| Check | clef-flash / clef | clef-2 |
+|---|---|---|
+| Post on screen, 1 fps at 640 px, threshold 0.75 | 15/15 intervals, 9 false+ frames, $0.040 | 15/15, 9 false+, $0.253 (same tokens, 6× the price per token) |
+| Seconds scored between 0.1 and 0.9 (unsure) | 233 | 10 |
+| Same, 12 frames a call, one question per frame | — | 15/15, 9 false+, 206 calls instead of 2470, but scores blur where a post appears (59 unsure) |
+| Read aloud, 22 labeled posts | clef: 22/22, read ≥ 0.6266, not read ≤ 0.3070 | 20/22 at best; it says yes to posts on the same topic that were not read (up to 0.9282). With yes/no `criteria` (`READ_CRITERIA`): 21/22, read ≥ 0.7941, not read ≤ 0.8325 |
+
+On the same inputs, clef scores read posts higher than it did in October (up to +0.32). At `readAloudThreshold` 0.3
+one post that was not read now counts as read (0.31).
+
+The table above calls the models alone, with the experiments' prompts. The pipeline asks a longer frame question,
+reads each post's text off the 1920 px frame, merges the posts of a run, and asks Clef about each post's own transcript
+window. So the same video was also run through the pipeline itself (`pnpm test:replay`: the real Workflow and real
+models, with R2, D1 and Vectorize in memory; traces in Sentry under the environment `eval`). Scored by
+`experiments/scripts/score-replay.ts` against `gt.json` and `experiments/scripts/labels.ts`:
+
+| Run | Labeled (stretch, author) pairs found | Read aloud right at 0.3 | at 0.45 |
+|---|---|---|---|
+| Production, Nov 6 (stored mentions) | 28/34 | 14/15 | 13/15 |
+| Today, clef-flash + clef | 30/34 | 20/21 | 21/21 |
+| Today, clef-2 for read aloud | 30/34 | 13/21 | 15/21 |
+| Today, clef-2 for both | 30/34 | 14/21 | 15/21 |
+
+With clef-2 the pipeline calls 7 or 8 posts read that were not: on the site, those authors would see "Theo read your
+post". It scores posts on the same topic as read (`@be_arsh` "Claude Haiku 5.5 just one shot", 0.915 against 0.127
+with clef). On frames clef-2 finds the same posts. `readAloudThreshold` stays 0.3: on today's run 0.45 is right on all
+21, but on the Nov 6 run it misses a read post at 0.306, so one video cannot choose between them.
+
+`FRAME_MODEL` and `READ_ALOUD_MODEL` choose the two Clef models; their spans carry `gen_ai.response.model` and each
+answer as a number (`app.answer.<question>`), and each read-aloud span carries `read_aloud.p`, `read_aloud.threshold`
+and `read_aloud.result`.
+
 ## Components
 
 ```

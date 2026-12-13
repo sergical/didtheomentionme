@@ -29,4 +29,8 @@ export interface Env {
   SENTRY_ENVIRONMENT?: string;
   /** The didtheomentionme-container Sentry project. No DSN turns the container's Sentry off. */
   CONTAINER_SENTRY_DSN?: string;
+  /** The Clef model that looks at frames. The default is `@cf/cloudflare/clef-flash`. */
+  FRAME_MODEL?: string;
+  /** The Clef model that decides whether a post was read aloud. The default is `@cf/cloudflare/clef`. */
+  READ_ALOUD_MODEL?: string;
 }

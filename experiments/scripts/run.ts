@@ -1,5 +1,7 @@
 // Runs the frame-detection experiment against the Workers AI REST API.
 //   bun run.ts flash   <framesDir> <out.jsonl>
+//   bun run.ts clef2   <framesDir> <out.jsonl>      one frame per Clef 2 call
+//   bun run.ts clef2x12 <framesDir> <out.jsonl>     12 frames per Clef 2 call, one question per frame
 //   bun run.ts omni    <clipsDir>  <out.jsonl>
 //   bun run.ts clairic <framesDir> <seconds,comma,separated> <out.jsonl>
 // Frames are named NNNNN.jpg where NNNNN = second + 1 (ffmpeg fps=1 output).
@@ -33,6 +35,38 @@ if (mode === "flash") {
     });
 
     appendFileSync(out, JSON.stringify({ t: secondOf(file), p: r.answers?.tweet?.noul, tokens: r.usage?.input_tokens, error: r.error }) + "\n");
+  });
+} else if (mode === "clef2") {
+  const files = readdirSync(dir).filter((f) => f.endsWith(".jpg")).sort();
+  await pool(files, 12, async (file) => {
+    const r = await run("@cf/cloudflare/clef-2", {
+      model: "clef-2",
+      state: STATE,
+      images: [{ content_type: "image/jpeg", base64: b64(join(dir, file)) }],
+      questions: { tweet: { type: "noul", instructions: TWEET_QUESTION } },
+    });
+
+    appendFileSync(out, JSON.stringify({ t: secondOf(file), p: r.answers?.tweet?.noul, tokens: r.usage?.input_tokens, error: r.error }) + "\n");
+  });
+} else if (mode === "clef2x12") {
+  // Clef 2 gives one answer per question, so each frame gets its own question that names it by position.
+  const files = readdirSync(dir).filter((f) => f.endsWith(".jpg")).sort();
+  const batches = Array.from({ length: Math.ceil(files.length / 12) }, (_, i) => files.slice(i * 12, i * 12 + 12));
+  await pool(batches, 12, async (batch) => {
+    const questions = Object.fromEntries(
+      batch.map((_, i) => [`frame${i + 1}`, { type: "noul", instructions: `Image ${i + 1} of ${batch.length}: ${TWEET_QUESTION}` }]),
+    );
+
+    const r = await run("@cf/cloudflare/clef-2", {
+      model: "clef-2",
+      state: `${batch.length} frames, one second apart, in order. Each is ${STATE.charAt(0).toLowerCase()}${STATE.slice(1)}`,
+      images: batch.map((file) => ({ content_type: "image/jpeg", base64: b64(join(dir, file)) })),
+      questions,
+    });
+
+    for (const [i, file] of batch.entries()) {
+      appendFileSync(out, JSON.stringify({ t: secondOf(file), p: r.answers?.[`frame${i + 1}`]?.noul, tokens: i === 0 ? r.usage?.input_tokens : 0, error: r.error }) + "\n");
+    }
   });
 } else if (mode === "omni") {
   const files = readdirSync(dir).filter((f) => f.endsWith(".mp4")).sort();

@@ -25,6 +25,9 @@ runs Workers AI models over them.
 - `pnpm check`: lint, type check and tests, in that order.
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`: one part of it.
 - `LIVE_DSN=<dsn> pnpm test:live`: sends a fake run to a real Sentry project and makes an Issue there. Run it only when asked.
+- `pnpm test:replay`: runs a video extracted by `experiments/scripts/replay-extract.py` through the real pipeline with
+  real Workers AI models, and sends its trace to Sentry under the environment `eval`. About $0.30 a run. The variables
+  it needs are at the top of `test/replay.check.ts`. Run it only when asked.
 - `pnpm dev`, `pnpm plan`, `pnpm deploy`: Alchemy against Cloudflare. Run them only when asked.
 
 ## How a change is checked

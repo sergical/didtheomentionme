@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.bun.json",
     "test": "bun test",
     "test:live": "bun test ./test/live.check.ts",
+    "test:replay": "bun test --timeout 3600000 ./test/replay.check.ts",
     "check": "pnpm run lint && pnpm run typecheck && pnpm run test"
   },
   "dependencies": {

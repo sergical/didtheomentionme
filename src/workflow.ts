@@ -400,6 +400,7 @@ const readAloud = (videoId: string, detector: Detector, posts: PostGroup[]) =>
           "read_aloud.question": search?.question,
           "read_aloud.clairic_answer": search?.answer ?? undefined,
           "read_aloud.p": mention.readAloudP ?? undefined,
+          "read_aloud.threshold": detector.readAloudThreshold,
           "read_aloud.at": mention.readAloudAt ?? undefined,
           "read_aloud.quote": mention.quote ?? undefined,
           "read_aloud.youtube_url": mention.readAloudAt === null ? undefined : `https://www.youtube.com/watch?v=${videoId}&t=${mention.readAloudAt}s`,

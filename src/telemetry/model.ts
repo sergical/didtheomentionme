@@ -6,6 +6,7 @@ export type Attributes = Record<string, string | number | boolean | undefined>;
 export const PRICES = new Map<string, { input: number; output?: number }>([
   ["@cf/cloudflare/clef-flash", { input: 0.038 }],
   ["@cf/cloudflare/clef", { input: 0.24 }],
+  ["@cf/cloudflare/clef-2", { input: 0.24 }],
   ["@cf/cloudflare/clairic", { input: 0.1 }],
   ["@cf/qwen/qwen3.8-27b", { input: 0.45, output: 3.2 }],
   ["@cf/baai/bge-m3", { input: 0.012 }],
@@ -18,6 +19,7 @@ const WHISPER_USD_PER_MINUTE = 0.0005;
 export const OPERATIONS = new Map([
   ["@cf/cloudflare/clef-flash", "decide"],
   ["@cf/cloudflare/clef", "decide"],
+  ["@cf/cloudflare/clef-2", "decide"],
   ["@cf/cloudflare/clairic", "extract"],
   ["@cf/qwen/qwen3.8-27b", "chat"],
   ["@cf/baai/bge-m3", "embeddings"],

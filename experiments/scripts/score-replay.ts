@@ -19,6 +19,7 @@ const Mention = Schema.Struct({
   first_seen: Schema.Number,
   last_seen: Schema.Number,
   read_aloud_p: Schema.NullOr(Schema.Number),
+  read_aloud_at: Schema.NullOr(Schema.Number),
 });
 
 const Replay = Schema.Struct({ label: Schema.String, mentions: Schema.Array(Mention) });
@@ -43,7 +44,7 @@ function labeled(mentions: readonly Stored[], [id, handle, prefix]: (typeof LABE
   const window = windows.get(id)!;
   const candidates = mentions.filter((m) => sameHandle(m.handle, handle) && overlaps(m, window.from, window.to));
 
-  return candidates.find((m) => plain(m.text).includes(plain(prefix).slice(0, 12))) ?? (candidates.length === 1 ? candidates[0] : undefined);
+  return candidates.find((m) => plain(m.text).includes(plain(prefix))) ?? (candidates.length === 1 ? candidates[0] : undefined);
 }
 
 for (const file of files) {
@@ -65,9 +66,13 @@ for (const file of files) {
 
   console.log(`  labeled posts not stored: ${missing.length ? missing.join(", ") : "none"}`);
 
+  // The site shows a post as read only when Clairic also found where it was read, which `read_aloud_at` records. The run
+  // looked for that place at the configured threshold, so a threshold below it cannot be scored from what was stored.
+  const shownRead = (m: Stored, t: number) => (m.read_aloud_p ?? 0) >= t && m.read_aloud_at !== null;
+
   for (const t of thresholds) {
-    const wrong = [...truth].filter(([m, wasRead]) => (m.read_aloud_p ?? 0) >= t !== wasRead);
-    const list = wrong.map(([m, wasRead]) => `${m.handle} "${m.text.slice(0, 30).replace(/\n/g, " ")}" p=${m.read_aloud_p} (${wasRead ? "was read" : "not read"})`);
+    const wrong = [...truth].filter(([m, wasRead]) => shownRead(m, t) !== wasRead);
+    const list = wrong.map(([m, wasRead]) => `${m.handle} "${m.text.slice(0, 30).replace(/\n/g, " ")}" p=${m.read_aloud_p}${m.read_aloud_at === null && (m.read_aloud_p ?? 0) >= t ? ", no quote found" : ""} (${wasRead ? "was read" : "not read"})`);
     console.log(`  read aloud at p >= ${t}: ${truth.size - wrong.length}/${truth.size} right${list.length ? `; wrong: ${list.join("; ")}` : ""}`);
   }
 

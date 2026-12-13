@@ -41,16 +41,17 @@ The table above calls the models alone, with the experiments' prompts. The pipel
 reads each post's text off the 1920 px frame, merges the posts of a run, and asks Clef about each post's own transcript
 window. So the same video was also run through the pipeline itself (`pnpm test:replay`: the real Workflow and real
 models, with R2, D1 and Vectorize in memory; traces in Sentry under the environment `eval`). Scored by
-`experiments/scripts/score-replay.ts` against `gt.json` and `experiments/scripts/labels.ts`:
+`experiments/scripts/score-replay.ts` against `gt.json` and `experiments/scripts/labels.ts`; a post counts as read only
+when the site would show it so, with the place it was read:
 
 | Run | Labeled (stretch, author) pairs found | Read aloud right at 0.3 | at 0.45 |
 |---|---|---|---|
 | Production, Nov 6 (stored mentions) | 28/34 | 14/15 | 13/15 |
 | Today, clef-flash + clef | 30/34 | 20/21 | 21/21 |
-| Today, clef-2 for read aloud | 30/34 | 13/21 | 15/21 |
-| Today, clef-2 for both | 30/34 | 14/21 | 15/21 |
+| Today, clef-2 for read aloud | 30/34 | 15/21 | 16/21 |
+| Today, clef-2 for both | 30/34 | 15/21 | 16/21 |
 
-With clef-2 the pipeline calls 7 or 8 posts read that were not: on the site, those authors would see "Theo read your
+With clef-2 the pipeline calls 6 posts read that were not: on the site, those authors would see "Theo read your
 post". It scores posts on the same topic as read (`@be_arsh` "Claude Haiku 5.5 just one shot", 0.915 against 0.127
 with clef). On frames clef-2 finds the same posts. `readAloudThreshold` stays 0.3: on today's run 0.45 is right on all
 21, but on the Nov 6 run it misses a read post at 0.306, so one video cannot choose between them.
